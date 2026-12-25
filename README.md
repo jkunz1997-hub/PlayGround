@@ -1,4 +1,15 @@
-# PlayGround
+# Mondlicht-Sprung
+
+Ein kleines, nicht explizites Fantasy-Jump-and-Run mit einer erwachsenen, märchenhaften Chibi-Heldin, Sternensplittern und einem Mondtor.
+
+## Spielen
+
+`index.html` im Browser öffnen oder lokal im Projektverzeichnis einen Webserver starten, zum Beispiel mit `python3 -m http.server 3002`.
+
+- **Bewegen:** A/D oder Pfeiltasten links/rechts
+- **Springen:** Leertaste, W oder Pfeil hoch
+- **Pause:** P oder Esc
+- Auf Mobilgeräten stehen Touch-Buttons bereit.
 
 <!-- omgithub:readme:start -->
 ## 🚀 Build, play, and remix with OMGithub
