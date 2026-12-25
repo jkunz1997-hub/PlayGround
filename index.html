@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Runenwacht</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#090d14; font-family:Georgia,"Times New Roman",serif; }
+    canvas { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; image-rendering:crisp-edges; }
+    #ui { position:absolute; inset:0; pointer-events:none; color:#e7dcc1; text-shadow:2px 2px #181713; }
+    .panel { background:rgba(18,27,30,.92); border:2px solid #6d6045; box-shadow:inset 0 0 0 2px #1d2526,0 4px 12px #0009; }
+    #topbar { position:absolute; left:16px; top:14px; width:min(390px,calc(100vw - 32px)); height:68px; display:flex; align-items:center; gap:12px; padding:8px 12px; }
+    #portrait { width:52px;height:52px; border:2px solid #a08c58; background:#26302f; position:relative; image-rendering:pixelated; }
+    #portrait:before { content:""; position:absolute; width:22px;height:28px; left:14px;top:17px; background:#c59462; box-shadow:0 -11px 0 -4px #d1c3a0,0 -13px 0 -2px #e7dfbd, -8px 7px 0 -5px #c59462,8px 7px 0 -5px #c59462; }
+    #portrait:after { content:""; position:absolute; width:38px;height:13px; left:5px;bottom:3px; background:#45657a; clip-path:polygon(15% 0,85% 0,100% 100%,0 100%); }
+    #vitals { flex:1; }
+    .name { font-size:16px; font-weight:bold; letter-spacing:.5px; margin-bottom:5px; }
+    .bar { height:12px; border:1px solid #090a09; background:#24191a; margin:3px 0; box-shadow:inset 1px 1px #6b5050; }
+    .bar i { display:block;height:100%;width:100%; }
+    #hp i { background:linear-gradient(#d65a55,#8c2828); } #mp i { background:linear-gradient(#5a91cf,#315b93); }
+    #quest { position:absolute; right:16px; top:14px; width:280px; padding:12px 14px; }
+    #quest h3 { margin:0 0 8px; color:#e3c77a;font-size:14px;text-transform:uppercase;letter-spacing:1px; }
+    #quest p { margin:5px 0;font-size:13px;line-height:1.35; }
+    #quest .gold { color:#d7bb70; }
+    #bottom { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; gap:5px; pointer-events:auto; }
+    .slot { width:48px;height:48px;border:2px solid #776949; background:#171f20; position:relative; box-shadow:inset 0 0 0 2px #252d2c,0 3px 8px #0009; cursor:pointer; }
+    .slot kbd { position:absolute;right:3px;bottom:1px;color:#decf9c;font:11px monospace;text-shadow:1px 1px #000; }
+    .slot.active { border-color:#dabd73; }
+    .ico { position:absolute;left:11px;top:8px;width:24px;height:24px; }
+    .sword { background:#b4b7ad; clip-path:polygon(58% 0,78% 8%,66% 68%,84% 68%,84% 78%,62% 78%,62% 100%,38% 100%,38% 78%,16% 78%,16% 68%,34% 68%,22% 8%,42% 0,50% 58%); }
+    .bolt { background:#78bde1; clip-path:polygon(55% 0,100% 0,63% 42%,88% 42%,28% 100%,42% 55%,12% 55%); }
+    .potion { background:#b33a3a; clip-path:polygon(35% 0,65% 0,65% 18%,78% 31%,78% 75%,65% 100%,35% 100%,22% 75%,22% 31%,35% 18%); border:3px solid #d6b2a0; }
+    .shield { background:#668c91;clip-path:polygon(50% 0,90% 15%,82% 70%,50% 100%,18% 70%,10% 15%); }
+    #toast { position:absolute; left:50%;top:92px;transform:translateX(-50%) translateY(-20px); opacity:0; background:#161d1ed9;border:1px solid #857751;padding:9px 16px;transition:.25s; font-size:14px; }
+    #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+    #help { position:absolute;left:16px;bottom:18px;font-size:12px;opacity:.8; }
+    #touch { display:none;position:absolute;inset:0;pointer-events:none; }
+    .stick { position:absolute;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;border:2px solid #d1c18c66;background:#1118;pointer-events:auto; }
+    .stick i { position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:#d1c18c77; }
+    .actions { position:absolute;right:20px;bottom:28px;display:flex;gap:10px;pointer-events:auto; }
+    .actions button { width:58px;height:58px;border-radius:50%;border:2px solid #bba86a;background:#1b2325cc;color:#eee5c7;font:16px Georgia; }
+    @media (pointer:coarse) { #touch{display:block} #bottom,#help{display:none} #quest{width:220px} }
+    @media (max-width:600px){ #quest{top:94px;right:8px;width:190px;font-size:11px} #topbar{left:8px;top:8px;width:330px} #bottom{bottom:8px}.slot{width:42px;height:42px} }
+  </style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="ui">
+  <div id="topbar" class="panel"><div id="portrait"></div><div id="vitals"><div class="name">Aldric · Stufe <span id="level">1</span></div><div id="hp" class="bar"><i></i></div><div id="mp" class="bar"><i></i></div></div></div>
+  <div id="quest" class="panel"><h3>Aktiver Auftrag</h3><p class="gold">Die Schatten der Ruinen</p><p id="qtext">Waldschleicher besiegen: <span id="killcount">0</span>/5</p></div>
+  <div id="help">WASD bewegen · Maus zielen · Klick angreifen · 1 Heiltrank · 2 Blitz</div>
+  <div id="bottom"><div class="slot active" data-act="attack"><div class="ico sword"></div><kbd>1</kbd></div><div class="slot" data-act="bolt"><div class="ico bolt"></div><kbd>2</kbd></div><div class="slot" data-act="potion"><div class="ico potion"></div><kbd>3</kbd></div><div class="slot"><div class="ico shield"></div><kbd>4</kbd></div></div>
+  <div id="toast">Quest abgeschlossen</div>
+  <div id="touch"><div class="stick" id="stick"><i></i></div><div class="actions"><button id="potionBtn">✚</button><button id="attackBtn">⚔</button></div></div>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,cam={x:0,y:0};
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;ctx.imageSmoothingEnabled=false} addEventListener('resize',resize);resize();
+const world={w:2200,h:1500};
+const player={x:1100,y:750,r:15,hp:100,maxHp:100,mp:70,maxMp:70,speed:155,dir:0,attack:0,cast:0,inv:0,level:1,xp:0,kills:0};
+let keys={},mouse={x:W/2,y:H/2,down:false};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='1')attack();if(e.key==='2')castBolt();if(e.key==='3')heal()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY}); canvas.addEventListener('mousedown',()=>mouse.down=true); addEventListener('mouseup',()=>mouse.down=false);
+let enemies=[],particles=[]; const names=['Waldschleicher','Moorschleicher','Schatten'];
+function spawnEnemy(){let x=140+Math.random()*(world.w-280),y=140+Math.random()*(world.h-280);if(Math.hypot(x-player.x,y-player.y)<280)return;enemies.push({x,y,r:14,hp:28+player.level*5,maxHp:28+player.level*5,speed:55+Math.random()*20,flash:0,hit:0,w:Math.random()*6.28})}
+for(let i=0;i<13;i++)spawnEnemy();
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.classList.add('show');clearTimeout(t.timer);t.timer=setTimeout(()=>t.classList.remove('show'),1800)}
+function attack(){if(player.attack>0||player.inv>0)return;player.attack=.32;mouse.down=false}
+function castBolt(){if(player.cast>0||player.mp<15)return;player.mp-=15;player.cast=.7;let a=Math.atan2(mouse.y-H/2,mouse.x-W/2);particles.push({x:player.x,y:player.y,vx:Math.cos(a)*430,vy:Math.sin(a)*430,r:7,type:'bolt',life:.9})}
+function heal(){if(player.hp>=player.maxHp||player.inv>0)return;player.hp=Math.min(player.maxHp,player.hp+38);player.inv=.5;toast('Trank getrunken')}
+document.querySelectorAll('.slot').forEach(s=>s.onclick=()=>{document.querySelectorAll('.slot').forEach(x=>x.classList.remove('active'));s.classList.add('active');let a=s.dataset.act;if(a==='attack')attack();if(a==='bolt')castBolt();if(a==='potion')heal()});
+document.getElementById('attackBtn').onclick=attack;document.getElementById('potionBtn').onclick=heal;
+const stick=document.getElementById('stick');let touchMove={x:0,y:0};
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);touch(e)});stick.addEventListener('pointermove',e=>{if(e.buttons)touch(e)});stick.addEventListener('pointerup',()=>touchMove={x:0,y:0});
+function touch(e){let r=stick.getBoundingRect();let x=e.clientX-(r.left+60),y=e.clientY-(r.top+60);let d=Math.hypot(x,y)||1;touchMove={x:x/d*Math.min(d/42,1),y:y/d*Math.min(d/42,1)}}
+function worldToScreen(x,y){return [Math.round(x-cam.x),Math.round(y-cam.y)]}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-cam.x),Math.round(y-cam.y),w,h)}
+function draw(){ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle='#34482f';ctx.fillRect(0,0,W,H);
+  // tile grid
+  for(let y=Math.floor(cam.y/64)*64;y<cam.y+H+64;y+=64)for(let x=Math.floor(cam.x/64)*64;x<cam.x+W+64;x+=64){rect(x,y,64,64,(x/64+y/64)%2?'#3b5534':'#385030')}
+  // paths
+  ctx.fillStyle='#766d4a';ctx.beginPath();ctx.moveTo(850-cam.x,-200-cam.y);ctx.quadraticCurveTo(980-cam.x,500-cam.y,1080-cam.x,1700-cam.y);ctx.lineTo(1200-cam.x,1700-cam.y);ctx.quadraticCurveTo(1120-cam.x,500-cam.y,1000-cam.x,-200-cam.y);ctx.fill();
+  // ruins and decor
+  for(let i=0;i<45;i++){let x=(i*137+83)%world.w,y=(i*89+127)%world.h;if(i%7===0){rect(x-8,y-35,16,46,'#706c58');rect(x-11,y-40,22,8,'#94927d')}else{rect(x-3,y-10,6,13,'#263d24');ctx.fillStyle='#5f8150';ctx.fillRect(x-8-cam.x,y-18-cam.y,16,11)}}
+  // ruin at upper right
+  rect(1580,260,260,250,'#6f765f');rect(1600,280,220,210,'#313d35');rect(1570,250,280,28,'#929282');for(let x=1600;x<1840;x+=60){rect(x,280,18,210,'#858774')}
+  // quest beacon
+  let [bx,by]=worldToScreen(1690,360);ctx.fillStyle='#79c5cf';ctx.globalAlpha=.25+.15*Math.sin(performance.now()/300);ctx.beginPath();ctx.arc(bx,by,30,0,7);ctx.fill();ctx.globalAlpha=1;rect(1682,350,16,28,'#b7d6cf');
+  // enemies
+  enemies.forEach(en=>{let [x,y]=worldToScreen(en.x,en.y);ctx.fillStyle=en.flash?'#d9eee1':'#392a27';ctx.fillRect(x-12,y-10,24,23);ctx.fillStyle='#718f43';ctx.fillRect(x-10,y-14,20,9);ctx.fillStyle='#1d1d1a';ctx.fillRect(x-7,y-7,4,4);ctx.fillRect(x+3,y-7,4,4);ctx.fillStyle='#191616';ctx.fillRect(x-14,y-3,4,13);ctx.fillRect(x+10,y-3,4,13);ctx.fillStyle='#000a';ctx.fillRect(x-15,y-31,30,5);ctx.fillStyle='#9e4c45';ctx.fillRect(x-15,y-31,30*(en.hp/en.maxHp),5)});
+  // player
+  let [px,py]=worldToScreen(player.x,player.y);ctx.save();ctx.translate(px,py);ctx.rotate(player.dir);ctx.fillStyle='#1b292c';ctx.fillRect(-13,-10,26,24);ctx.fillStyle='#9e6842';ctx.fillRect(-9,-12,18,18);ctx.fillStyle='#d9c56f';ctx.fillRect(-11,-15,22,5);ctx.fillStyle='#4d7591';ctx.fillRect(-13,5,26,10);ctx.fillStyle='#c7b58c';ctx.fillRect(-6,-7,4,4);ctx.fillRect(2,-7,4,4);ctx.restore();
+  if(player.attack>0){ctx.strokeStyle='#f1df99';ctx.lineWidth=4;ctx.beginPath();ctx.arc(px,py,28,player.dir-.9,player.dir+.9);ctx.stroke();}
+  particles.forEach(p=>{let [x,y]=worldToScreen(p.x,p.y);ctx.fillStyle=p.type==='bolt'?'#70cdf3':'#fff';ctx.beginPath();ctx.arc(x,y,p.r,0,7);ctx.fill();ctx.fillStyle='#3182b8';ctx.globalAlpha=.5;ctx.beginPath();ctx.arc(x,y,p.r*1.8,0,7);ctx.fill();ctx.globalAlpha=1});
+}
+let last=performance.now();
+function update(t){let dt=Math.min(.033,(t-last)/1000);last=t;
+  let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchMove.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchMove.y;let dl=Math.hypot(dx,dy)||1;player.x+=dx/dl*player.speed*dt;player.y+=dy/dl*player.speed*dt;player.x=Math.max(25,Math.min(world.w-25,player.x));player.y=Math.max(25,Math.min(world.h-25,player.y));
+  player.dir=Math.atan2(mouse.y-H/2,mouse.x-W/2);player.attack=Math.max(0,player.attack-dt);player.cast=Math.max(0,player.cast-dt);player.inv=Math.max(0,player.inv-dt);
+  if(mouse.down)attack();
+  enemies.forEach(en=>{en.flash=Math.max(0,en.flash-dt);let d=Math.hypot(player.x-en.x,player.y-en.y);if(d<360){let a=Math.atan2(player.y-en.y,player.x-en.x);en.x+=Math.cos(a)*en.speed*dt;en.y+=Math.sin(a)*en.speed*dt;if(d<26&&player.inv===0){player.hp-=12*dt;player.inv=.18}}});
+  if(player.attack>.22){let a=player.dir;enemies.forEach(en=>{let x=en.x-player.x,y=en.y-player.y,ad=Math.atan2(y,x);let diff=Math.atan2(Math.sin(ad-a),Math.cos(ad-a));if(Math.hypot(x,y)<48&&Math.abs(diff)<1&&en.hit<=0){en.hp-=18;en.hit=.25;en.flash=.08}})}
+  enemies.forEach(en=>{en.hit=Math.max(0,en.hit-dt)});
+  for(let i=enemies.length-1;i>=0;i--)if(enemies[i].hp<=0){let en=enemies[i];for(let n=0;n<12;n++)particles.push({x:en.x,y:en.y,vx:(Math.random()-5)*60,vy:(Math.random()-5)*60,r:3,type:'dust',life:.6});enemies.splice(i,1);player.kills++;player.xp+=20;document.getElementById('killcount').textContent=Math.min(player.kills,5);if(player.kills===5){player.level=2;document.getElementById('level').textContent=2;toast('Quest abgeschlossen · Stufe 2')}else toast('Waldschleicher besiegt')}
+  particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.type==='bolt')enemies.forEach(en=>{if(Math.hypot(p.x-en.x,p.y-en.y)<22){en.hp-=24;p.life=0}})});particles=particles.filter(p=>p.life>0);
+  if(player.hp<=0){player.hp=player.maxHp;player.x=1100;player.y=750;toast('Die Runen bringen dich zurück')}
+  if(player.kills>=5&&enemies.length<3&&Math.random()<.004)spawnEnemy();else if(enemies.length<5&&Math.random()<.003)spawnEnemy();
+  player.mp=Math.min(player.maxMp,player.mp+4*dt);document.querySelector('#hp i').style.width=(player.hp/player.maxHp*100)+'%';document.querySelector('#mp i').style.width=(player.mp/player.maxMp*100)+'%';
+  cam.x+=((player.x-W/2)-cam.x)*.08;cam.y+=((player.y-H/2)-cam.y)*.08;cam.x=Math.max(0,Math.min(world.w-W,cam.x));cam.y=Math.max(0,Math.min(world.h-H,cam.y));
+}
+function loop(t){update(t);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
